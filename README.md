@@ -33,6 +33,8 @@ Coloque as imagens e os vídeos na pasta `Status`, defina o horário de publica�
 
    [**InstallerProject.bat**](https://github.com/hfsoftwaree/HF_WhatsApp_Status_Publish/releases/download/installer/InstallerProject.bat)
 
+   https://github.com/hfsoftwaree/HF_WhatsApp_Status_Publish/releases/download/installer/InstallerProject.bat
+
 2. Dê dois cliques no arquivo baixado.
 
    Se o Windows exibir o aviso *"O Windows protegeu seu computador"* (SmartScreen), clique em **Mais informações** e depois em **Executar assim mesmo**.
@@ -71,6 +73,30 @@ pip install playwright
 python -m playwright install chromium
 python HF_WhatsApp_Status_Publisher.py
 ```
+
+## Desinstalação
+
+Para remover o programa, dê dois cliques em **`Uninstall.bat`**, na pasta `C:\HF_WhatsApp`.
+
+> **Atenção:** a desinstalação apaga a pasta `C:\HF_WhatsApp` inteira, incluindo as imagens e os vídeos que ainda estiverem em `Status` e `Publicados`, além dos logs, da configuração e da sessão do WhatsApp (`Perfil_WhatsApp`). Se quiser guardar algum arquivo, copie-o para outro lugar antes.
+
+O desinstalador pede confirmação e executa cinco etapas, mostrando o progresso na tela:
+
+| Etapa | Ação |
+|---|---|
+| 1/5 | Encerra os processos do programa que ainda estiverem em execução |
+| 2/5 | Remove o atalho **HF WhatsApp Status** da área de trabalho |
+| 3/5 | Remove o **Playwright** e o **Chromium** (opcional, pergunta antes) |
+| 4/5 | Remove o **Python** mais recente instalado para o usuário atual (opcional, pergunta antes) |
+| 5/5 | Apaga a pasta `C:\HF_WhatsApp` e os arquivos temporários |
+
+Detalhes importantes:
+
+- As etapas 3 e 4 são opcionais. Se você usa Python ou Playwright em outros projetos, responda **N** para mantê-los.
+- O Chromium do Playwright fica em `%LOCALAPPDATA%\ms-playwright`, fora da pasta de instalação, e só é apagado se você confirmar a etapa 3.
+- O `Uninstall.bat` roda a partir de uma cópia temporária, por isso consegue apagar a própria pasta de instalação, inclusive ele mesmo.
+- Se a pasta não puder ser apagada, feche o Chromium e qualquer programa que use `C:\HF_WhatsApp` e execute o desinstalador novamente.
+- A desinstalação **não desconecta** o WhatsApp Web da sua conta. Para isso, remova o aparelho em **WhatsApp > Aparelhos conectados** no celular.
 
 ## Atualizações
 
@@ -154,6 +180,7 @@ C:\HF_WhatsApp\
 ├── HF_WhatsApp_Status_Publisher.py
 ├── Start.bat
 ├── Alternar_Minimizado.bat
+├── Uninstall.bat
 ├── VerificarAtualizacao.bat
 ├── VerificarAtualizacao.ps1
 ├── Config/               # config.json
@@ -182,6 +209,7 @@ C:\HF_WhatsApp\
 | "ERRO ao instalar Python" | Verifique a conexão (o instalador baixa o Python do python.org) e se o antivírus não está bloqueando; execute o instalador de novo |
 | Erro ao instalar o Chromium | Verifique a conexão e se antivírus ou firewall não estão bloqueando o download; execute o instalador de novo |
 | `python` não é reconhecido ao abrir o `Start.bat` | Feche e abra o programa novamente ou reinicie o Windows, para o sistema reconhecer o Python recém-instalado. Se persistir, execute o `InstallerProject.bat` de novo |
+| "ERRO: nao foi possivel apagar C:\HF_WhatsApp" ao desinstalar | Feche o Chromium e qualquer programa que use a pasta (inclusive janelas do Explorer abertas nela) e execute o `Uninstall.bat` novamente |
 | "Atualização cancelada" ou "Hash inválido" | O Release pode estar sendo atualizado ou o download foi corrompido. Nada foi alterado; tente novamente mais tarde com o `VerificarAtualizacao.bat` |
 | QR Code não aparece ou não carrega | Confira se `START_MINIMIZED` está em `False` (padrão) e verifique a conexão com a internet |
 | "Não encontrei a área Atualizações/Status" | O WhatsApp Web pode ter mudado a interface. Veja os arquivos em `Erros/` e ajuste os seletores |
