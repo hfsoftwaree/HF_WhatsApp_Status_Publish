@@ -2,6 +2,13 @@ HF WhatsApp Status Publisher - Histórico de atualizações
 =========================================================
 
 -----------------------
+Versão 1.19 - 28/11/2026
+-----------------------
+Novidades
+- Criado arquivo "Uninstall.bat" o qual desinstala todo sistema de forma automatica.
+
+
+-----------------------
 Versão 1.18 - 25/11/2026
 -----------------------
 Novidades
