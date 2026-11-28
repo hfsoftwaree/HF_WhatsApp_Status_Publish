@@ -1,5 +1,34 @@
 HF WhatsApp Status Publisher - Histórico de atualizações
 =========================================================
+-----------------------
+Versão 1.20 - 28/11/2026
+-----------------------
+Novidades
+- Novas rodadas automáticas: ao terminar a publicação, os arquivos que ainda
+  estiverem na pasta Status são repetidos automaticamente (até 3 rodadas, com
+  nova sincronização do WhatsApp Web entre elas).
+- Novas tentativas de conexão: se a lista de conversas do WhatsApp Web não
+  carregar, o programa recarrega a página e tenta de novo (até 3 vezes),
+  salvando uma captura de tela na pasta Erros.
+- Novas tentativas na sincronização inicial: se falhar ao abrir
+  Atualizações/Status, a sequência é repetida (até 3 vezes), também com
+  captura de tela na pasta Erros.
+ 
+Alterações
+- Espera ativa pelo botão Enviar também para imagens (até 30 segundos), no
+  lugar da espera fixa de 2 segundos. Corrige as falhas "Não encontrei o botão
+  Enviar/Publicar" que deixavam arquivos pendentes na pasta Status.
+- Novas opções no topo do script: IMAGE_SEND_READY_TIMEOUT_MS,
+  IMAGE_SETTLE_MS, CONNECTION_ATTEMPTS, SYNC_ATTEMPTS, MAX_PUBLISH_PASSES e
+  RETRY_WAIT_SECONDS.
+- O campo "Falhas" do resumo final passa a mostrar apenas os arquivos que
+  continuaram pendentes ao término.
+ 
+Observações
+- Para desativar as rodadas automáticas, use MAX_PUBLISH_PASSES = 1.
+- Em caso de falha de conexão ou de sincronização, consulte as capturas
+  debug_conexao_* e debug_sincronizacao_* na pasta Erros.
+
 
 -----------------------
 Versão 1.19 - 28/11/2026

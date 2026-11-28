@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
-import msvcrt   
+import msvcrt
 import re
 import shutil
 import sys
@@ -58,6 +58,29 @@ VIDEO_AFTER_SEND_TIMEOUT_MS = 90_000
 VIDEO_SETTLE_MS = 3_000
 # Avisa no log se o vídeo passar deste tamanho (o WhatsApp pode recusar).
 VIDEO_MAX_RECOMMENDED_MB = 16
+
+# --- Ajustes específicos para imagem --------------------------------------
+# Tempo máximo esperando o editor carregar a imagem e liberar o botão Enviar.
+IMAGE_SEND_READY_TIMEOUT_MS = 30_000
+# Espera extra de estabilização após o editor carregar a imagem.
+IMAGE_SETTLE_MS = 1_000
+
+# --- Conexão com o WhatsApp Web -------------------------------------------
+# Quantas vezes aguardar (60 s cada) a lista de conversas, recarregando a
+# página entre as tentativas, antes de desistir.
+CONNECTION_ATTEMPTS = 3
+
+# Quantas vezes repetir a sincronização inicial (recarregar a página, fechar
+# avisos e abrir Atualizações/Status) se ela falhar.
+SYNC_ATTEMPTS = 3
+
+# --- Novas rodadas automáticas para arquivos pendentes --------------------
+# Número máximo de rodadas de publicação: 1 normal + as demais repetem
+# automaticamente os arquivos que ainda estiverem na pasta Status.
+# Use 1 para desativar as repetições.
+MAX_PUBLISH_PASSES = 3
+# Espera, em segundos, antes de iniciar cada nova rodada.
+RETRY_WAIT_SECONDS = 30
 
 HEADLESS = False
 START_MINIMIZED = False
@@ -628,6 +651,58 @@ def wait_for_whatsapp(page) -> None:
     logging.info("WhatsApp Web conectado.")
 
 
+def connect_to_whatsapp(page) -> None:
+    """
+    Aguarda a lista de conversas, com novas tentativas.
+
+    Se não carregar, salva uma captura de tela em Erros, recarrega a
+    página e tenta de novo, até CONNECTION_ATTEMPTS vezes.
+    """
+
+    for attempt in range(1, CONNECTION_ATTEMPTS + 1):
+
+        try:
+
+            wait_for_whatsapp(page)
+
+            return
+
+        except RuntimeError as error:
+
+            save_debug(page, f"conexao_tentativa{attempt}")
+
+            if attempt == CONNECTION_ATTEMPTS:
+                raise
+
+            logging.warning(
+                "WhatsApp Web não carregou (tentativa %s/%s): %s "
+                "Recarregando a página.",
+                attempt,
+                CONNECTION_ATTEMPTS,
+                error,
+            )
+
+            print(
+                f"\nO WhatsApp Web não carregou "
+                f"(tentativa {attempt}/{CONNECTION_ATTEMPTS}). "
+                "Recarregando..."
+            )
+
+            try:
+
+                page.reload(
+                    wait_until="domcontentloaded",
+                    timeout=PAGE_LOAD_TIMEOUT_MS,
+                )
+
+            except Exception as reload_error:
+
+                logging.warning(
+                    "Falha ao recarregar a página: %s",
+                    reload_error,
+                )
+
+
 # ---------------------------------------------------------------------------
 # RECARGA FORÇADA DO WHATSAPP WEB
 # ---------------------------------------------------------------------------
@@ -790,6 +865,53 @@ def synchronize_status(page) -> None:
     print("----------------------------------------------")
     print("SINCRONIZAÇÃO CONCLUÍDA")
     print("----------------------------------------------\n")
+
+
+def synchronize_with_retries(page) -> None:
+    """
+    Executa a sincronização inicial com novas tentativas.
+
+    Se falhar (por exemplo, ao abrir Atualizações/Status), salva uma captura
+    de tela em Erros, limpa a interface e repete a sequência completa, que
+    inclui nova recarga do WhatsApp Web. Só desiste após SYNC_ATTEMPTS.
+    """
+
+    for attempt in range(1, SYNC_ATTEMPTS + 1):
+
+        try:
+
+            synchronize_status(page)
+
+            return
+
+        except Exception as error:
+
+            save_debug(page, f"sincronizacao_tentativa{attempt}")
+
+            if attempt == SYNC_ATTEMPTS:
+                raise
+
+            logging.warning(
+                "Sincronização falhou (tentativa %s/%s): %s",
+                attempt,
+                SYNC_ATTEMPTS,
+                error,
+            )
+
+            print(
+                f"\nA sincronização falhou "
+                f"(tentativa {attempt}/{SYNC_ATTEMPTS}). "
+                "Tentando novamente..."
+            )
+
+            try:
+
+                reset_ui(page)
+
+            except Exception:
+                pass
+
+            page.wait_for_timeout(5_000)
 
 
 # ---------------------------------------------------------------------------
@@ -1039,27 +1161,29 @@ SEND_SELECTORS = [
 
 def wait_for_send_ready(page, media_path: Path) -> None:
     """
-    Aguarda o editor carregar a mídia e o botão de envio aparecer.
+    Aguarda o editor carregar a mídia e o botão de envio ficar disponível.
 
-    Imagens: espera curta.
-    Vídeos: espera até o botão Enviar ficar visível e habilitado
-    (o WhatsApp processa o vídeo antes de liberar o envio).
+    Vale para imagens e vídeos: o botão Enviar só aparece (e é habilitado)
+    depois que o WhatsApp Web termina de carregar a mídia no editor.
     """
 
-    if not is_video(media_path):
+    video = is_video(media_path)
 
-        page.wait_for_timeout(2_000)
+    timeout_ms = (
+        VIDEO_SEND_READY_TIMEOUT_MS
+        if video
+        else IMAGE_SEND_READY_TIMEOUT_MS
+    )
 
-        return
+    settle_ms = VIDEO_SETTLE_MS if video else IMAGE_SETTLE_MS
 
     logging.info(
-        "Aguardando o vídeo carregar no editor: %s",
+        "Aguardando o editor carregar (%s): %s",
+        "vídeo" if video else "imagem",
         media_path.name,
     )
 
-    deadline = time.monotonic() + (
-        VIDEO_SEND_READY_TIMEOUT_MS / 1000
-    )
+    deadline = time.monotonic() + (timeout_ms / 1000)
 
     while time.monotonic() < deadline:
 
@@ -1069,7 +1193,7 @@ def wait_for_send_ready(page, media_path: Path) -> None:
 
                 locator = page.locator(selector).last
 
-                if not locator.is_visible(timeout=500):
+                if not locator.is_visible():
                     continue
 
                 # Se o botão estiver desabilitado, continua esperando.
@@ -1086,10 +1210,10 @@ def wait_for_send_ready(page, media_path: Path) -> None:
 
                 if not disabled:
 
-                    page.wait_for_timeout(VIDEO_SETTLE_MS)
+                    page.wait_for_timeout(settle_ms)
 
                     logging.info(
-                        "Vídeo pronto para envio."
+                        "Editor pronto para envio."
                     )
 
                     return
@@ -1097,11 +1221,11 @@ def wait_for_send_ready(page, media_path: Path) -> None:
             except Exception:
                 continue
 
-        page.wait_for_timeout(1_000)
+        page.wait_for_timeout(500)
 
     raise RuntimeError(
-        "O vídeo não ficou pronto para envio dentro do tempo limite. "
-        "Verifique formato (MP4 H.264/AAC), duração e tamanho."
+        "O editor não ficou pronto para envio dentro do tempo limite. "
+        "Se for vídeo, verifique formato (MP4 H.264/AAC), duração e tamanho."
     )
 
 
@@ -1250,6 +1374,86 @@ def publish_one(page, media_path: Path) -> bool:
             reset_ui(page)
 
     raise last_error
+
+
+# ---------------------------------------------------------------------------
+# RODADA DE PUBLICAÇÃO
+# ---------------------------------------------------------------------------
+
+def publish_pass(page, files: list[Path]) -> tuple[int, int]:
+    """
+    Publica uma lista de arquivos.
+
+    Os publicados são movidos para a pasta Publicados; os que falharem
+    permanecem em Status. Retorna (publicados, falhas).
+    """
+
+    published = 0
+    failed = 0
+
+    for index, media_path in enumerate(files, start=1):
+
+        tag = "vídeo" if is_video(media_path) else "imagem"
+
+        print(
+            f"\n[{index}/{len(files)}] "
+            f"Publicando ({tag}): {media_path.name}"
+        )
+
+        try:
+
+            publish_one(
+                page,
+                media_path,
+            )
+
+            destination = move_file(
+                media_path,
+                PUBLISHED_DIR,
+            )
+
+            published += 1
+
+            logging.info(
+                "Movido para Publicados: %s",
+                destination.name,
+            )
+
+        except KeyboardInterrupt:
+
+            logging.warning(
+                "Interrupção solicitada pelo usuário."
+            )
+
+            raise
+
+        except Exception as error:
+
+            failed += 1
+
+            logging.exception(
+                "Falha ao publicar %s: %s",
+                media_path.name,
+                error,
+            )
+
+            print(f"ERRO: {error}")
+
+            print(
+                "O arquivo permanecerá na pasta Status "
+                "para conferência ou nova tentativa."
+            )
+
+        if index < len(files):
+
+            print(
+                f"Aguardando {INTERVAL_SECONDS} segundos "
+                "antes do próximo arquivo..."
+            )
+
+            time.sleep(INTERVAL_SECONDS)
+
+    return published, failed
 
 
 # ---------------------------------------------------------------------------
@@ -1446,7 +1650,7 @@ def main() -> None:
                     "A sessão ficará salva para as próximas execuções."
                 )
 
-            wait_for_whatsapp(page)
+            connect_to_whatsapp(page)
 
             logging.info(
                 "WhatsApp Web conectado."
@@ -1454,74 +1658,79 @@ def main() -> None:
 
             print("\nWhatsApp conectado com sucesso.")
 
-            synchronize_status(page)
+            synchronize_with_retries(page)
 
             if START_MINIMIZED and not HEADLESS:
                 minimize_window(page)
 
-            # 5. Publicar os arquivos
-            for index, media_path in enumerate(media_files, start=1):
+            # 5. Publicar os arquivos, repetindo automaticamente
+            #    os que ficarem pendentes em Status.
+            files_to_publish = media_files
 
-                tag = "vídeo" if is_video(media_path) else "imagem"
+            for pass_number in range(1, MAX_PUBLISH_PASSES + 1):
 
-                print(
-                    f"\n[{index}/{len(media_files)}] "
-                    f"Publicando ({tag}): {media_path.name}"
-                )
+                if pass_number > 1:
 
-                try:
+                    files_to_publish = get_media_files()
 
-                    publish_one(
-                        page,
-                        media_path,
+                    if not files_to_publish:
+
+                        error_count = 0
+
+                        break
+
+                    print("\n==============================================")
+                    print(
+                        f"NOVA RODADA {pass_number}/{MAX_PUBLISH_PASSES}: "
+                        f"{len(files_to_publish)} arquivo(s) pendente(s)"
                     )
-
-                    destination = move_file(
-                        media_path,
-                        PUBLISHED_DIR,
-                    )
-
-                    published_count += 1
-
-                    logging.info(
-                        "Movido para Publicados: %s",
-                        destination.name,
-                    )
-
-                except KeyboardInterrupt:
+                    print("==============================================")
 
                     logging.warning(
-                        "Interrupção solicitada pelo usuário."
+                        "Iniciando rodada %s/%s para %s arquivo(s) pendente(s).",
+                        pass_number,
+                        MAX_PUBLISH_PASSES,
+                        len(files_to_publish),
                     )
-
-                    raise
-
-                except Exception as error:
-
-                    error_count += 1
-
-                    logging.exception(
-                        "Falha ao publicar %s: %s",
-                        media_path.name,
-                        error,
-                    )
-
-                    print(f"ERRO: {error}")
 
                     print(
-                        "O arquivo permanecerá na pasta Status "
-                        "para conferência. O programa continuará "
-                        "com o próximo."
+                        f"Aguardando {RETRY_WAIT_SECONDS} segundos "
+                        "antes de recomeçar..."
                     )
 
-                if index < len(media_files):
+                    time.sleep(RETRY_WAIT_SECONDS)
 
-                    print(
-                        f"Aguardando {INTERVAL_SECONDS} segundos "
-                        "antes do próximo arquivo..."
-                    )
+                    # Repete a sincronização inicial (recarrega o
+                    # WhatsApp Web, fecha avisos e reabre os Status),
+                    # como acontece ao reiniciar o programa manualmente.
+                    try:
 
-                    time.sleep(INTERVAL_SECONDS)
+                        synchronize_with_retries(page)
+
+                    except Exception as error:
+
+                        logging.warning(
+                            "A sincronização da rodada %s falhou: %s. "
+                            "Tentando publicar mesmo assim.",
+                            pass_number,
+                            error,
+                        )
+
+                    if START_MINIMIZED and not HEADLESS:
+                        minimize_window(page)
+
+                ok_count, failed_count = publish_pass(
+                    page,
+                    files_to_publish,
+                )
+
+                published_count += ok_count
+
+                # Falhas = o que sobrou na última rodada.
+                error_count = failed_count
+
+                if failed_count == 0:
+                    break
 
             logging.info(
                 "Processamento dos arquivos concluído."
