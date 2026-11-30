@@ -1,5 +1,15 @@
 HF WhatsApp Status Publisher - Histórico de atualizações
 =========================================================
+
+
+-----------------------
+ALTERAÇÕES NO GITHUB - 30/11/2026
+-----------------------
+- Criadas a branch "estavel".
+- A branch "estavel" definida como padrão e protegida contra alterações diretas.
+- Implementado o fluxo de Pull Requests para revisar e incorporar alterações da "beta" na "estavel".
+
+
 -----------------------
 Versão 1.20 - 28/11/2026
 -----------------------
