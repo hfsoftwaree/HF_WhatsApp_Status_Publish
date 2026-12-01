@@ -1,6 +1,33 @@
 HF WhatsApp Status Publisher - Histórico de atualizações
 =========================================================
 
+-----------------------
+Versão 1.21 - 30/11/2026
+-----------------------
+Novidades
+- Nova opção "limpar_publicados" no Config/config.json (padrão: false). Quando
+  estiver true, o programa esvazia a pasta Publicados assim que o Start.bat é
+  executado, antes da espera do horário e da publicação. Evita o acúmulo de
+  milhares de imagens e vídeos ao longo do tempo.
+
+Alterações
+- O config.json de instalações antigas, sem a nova chave, é atualizado
+  automaticamente com "limpar_publicados": false na primeira execução.
+- InstallerProject.bat: o config.json criado em novas instalações já inclui
+  "limpar_publicados": false.
+- A opção é validada: só aceita true ou false.
+- Se a limpeza falhar (arquivo em uso, por exemplo), o programa registra um
+  aviso no log e segue normalmente com a publicação.
+- O resumo da limpeza (itens removidos e falhas) é exibido na tela e gravado
+  em Logs/publicador_status.log.
+- README atualizado com a nova opção.
+
+Observações
+- A exclusão é permanente: os arquivos NÃO vão para a Lixeira do Windows.
+- Com "limpar_publicados": true, a pasta é limpa a cada execução do programa.
+- Somente a pasta Publicados é afetada. As pastas Status, Erros, Logs, Config
+  e Perfil_WhatsApp não são alteradas pela limpeza.
+
 
 -----------------------
 ALTERAÇÕES NO GITHUB - 30/11/2026

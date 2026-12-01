@@ -95,6 +95,7 @@ SCHEDULE_CHECK_SECONDS = 30
 DEFAULT_CONFIG = {
     "agendamento_ativo": True,
     "horario_envio": "08:00",
+    "limpar_publicados": False,
 }
 
 
@@ -163,6 +164,30 @@ def load_config() -> dict:
         raise RuntimeError(
             "Horário inválido em config.json. "
             "Utilize o formato HH:MM, por exemplo 08:00."
+        )
+
+    limpar = config.get("limpar_publicados")
+
+    if limpar is None:
+
+        # Config antigo, sem a chave: assume False e grava no arquivo
+        # para o usuário encontrar a opção.
+        config["limpar_publicados"] = False
+
+        try:
+
+            CONFIG_FILE.write_text(
+                json.dumps(config, indent=4, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
+        except OSError:
+            pass
+
+    elif not isinstance(limpar, bool):
+
+        raise RuntimeError(
+            "A opção 'limpar_publicados' deve ser true ou false."
         )
 
     return config
@@ -287,6 +312,48 @@ def create_folders() -> None:
         LOG_DIR,
     ):
         folder.mkdir(parents=True, exist_ok=True)
+
+
+def clear_published_folder(config: dict) -> None:
+    """Esvazia a pasta Publicados se 'limpar_publicados' for true."""
+
+    if not config.get("limpar_publicados"):
+        return
+
+    removed = 0
+    failed = 0
+
+    for item in PUBLISHED_DIR.iterdir():
+
+        try:
+
+            if item.is_dir() and not item.is_symlink():
+                shutil.rmtree(item)
+            else:
+                item.unlink()
+
+            removed += 1
+
+        except OSError as error:
+
+            failed += 1
+
+            logging.warning(
+                "Não foi possível apagar %s: %s",
+                item.name,
+                error,
+            )
+
+    print(
+        f"Limpeza da pasta Publicados: "
+        f"{removed} item(ns) removido(s), {failed} falha(s)."
+    )
+
+    logging.info(
+        "Limpeza de Publicados concluída. Removidos=%s | falhas=%s",
+        removed,
+        failed,
+    )
 
 
 def is_video(path: Path) -> bool:
@@ -1495,8 +1562,19 @@ def main() -> None:
 
         return
 
-    # 2. Log e espera do horário
+    # 2. Log, limpeza opcional da pasta Publicados e espera do horário
     configure_logging()
+
+    try:
+
+        clear_published_folder(config)
+
+    except Exception as error:
+
+        logging.warning(
+            "Falha na limpeza de Publicados: %s",
+            error,
+        )
 
     try:
 

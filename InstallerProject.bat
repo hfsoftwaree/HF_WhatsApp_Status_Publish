@@ -96,7 +96,8 @@ if not exist "%DEST%\Config\config.json" (
     (
         echo {
         echo     "agendamento_ativo": true,
-        echo     "horario_envio": "08:00"
+        echo     "horario_envio": "08:00",
+		echo     "limpar_publicados": false
         echo }
     ) > "%DEST%\Config\config.json"
 

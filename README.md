@@ -17,6 +17,7 @@ Coloque as imagens e os vídeos na pasta `Status`, defina o horário de publica�
 - Opção de rodar o navegador minimizado durante a execução
 - Duas tentativas por arquivo, com captura de tela e HTML para depuração em caso de erro
 - Move os arquivos publicados para `Publicados` e mantém em `Status` os que falharam
+- Limpeza opcional da pasta `Publicados` a cada execução, para não acumular arquivos
 - Registro das execuções em arquivo de log
 
 ## Requisitos
@@ -119,7 +120,8 @@ O instalador cria o arquivo `Config/config.json` (se ele não existir, o program
 ```json
 {
     "agendamento_ativo": true,
-    "horario_envio": "08:00"
+    "horario_envio": "08:00",
+    "limpar_publicados": false
 }
 ```
 
@@ -127,10 +129,23 @@ O instalador cria o arquivo `Config/config.json` (se ele não existir, o program
 |---|---|
 | `agendamento_ativo` | `true` para o programa funcionar, `false` para encerrar sem abrir o navegador |
 | `horario_envio` | Horário diário da publicação, no formato `HH:MM` (ex.: `08:00`) |
+| `limpar_publicados` | `true` para esvaziar a pasta `Publicados` a cada execução; `false` (padrão) para manter os arquivos |
 
 Se o programa for iniciado depois do horário definido (mais de 1 minuto), ele aguarda até o mesmo horário do dia seguinte. Se for iniciado antes, aguarda até o horário do mesmo dia. O navegador só é aberto quando o horário chega.
 
 Durante a espera, pressione **ESC** para publicar imediatamente.
+
+Se o seu `config.json` for de uma versão anterior e não tiver o campo `limpar_publicados`, o programa o adiciona sozinho (com o valor `false`) na próxima execução.
+
+### Limpeza da pasta Publicados
+
+Com `"limpar_publicados": true`, assim que o `Start.bat` é executado o programa apaga todo o conteúdo da pasta `Publicados`, antes de aguardar o horário e de publicar. Isso evita que milhares de arquivos se acumulem ao longo do tempo.
+
+- A exclusão é **permanente**: os arquivos não vão para a Lixeira do Windows.
+- Como a limpeza acontece a cada execução, ela se repete toda vez que o programa é iniciado enquanto a opção estiver `true`.
+- Somente a pasta `Publicados` é afetada. `Status`, `Erros`, `Logs`, `Config` e `Perfil_WhatsApp` não são alterados.
+- Se algum item não puder ser apagado (por exemplo, por estar em uso), o programa registra um aviso no log e continua normalmente.
+- O resultado (itens removidos e falhas) aparece na tela e em `Logs/publicador_status.log`.
 
 Outras opções ficam no topo do script (`HF_WhatsApp_Status_Publisher.py`):
 
@@ -142,6 +157,11 @@ Outras opções ficam no topo do script (`HF_WhatsApp_Status_Publisher.py`):
 | `CONFIRM_BEFORE_PUBLISHING` | Pede confirmação digitada antes de publicar |
 | `VIDEO_SEND_READY_TIMEOUT_MS` | Tempo máximo (ms) esperando o vídeo ficar pronto para envio (padrão: 120000) |
 | `VIDEO_AFTER_SEND_TIMEOUT_MS` | Tempo máximo (ms) esperando o envio do vídeo concluir (padrão: 90000) |
+| `IMAGE_SEND_READY_TIMEOUT_MS` | Tempo máximo (ms) esperando a imagem ficar pronta para envio (padrão: 30000) |
+| `CONNECTION_ATTEMPTS` | Tentativas de conexão com o WhatsApp Web (padrão: 3) |
+| `SYNC_ATTEMPTS` | Tentativas da sincronização inicial (padrão: 3) |
+| `MAX_PUBLISH_PASSES` | Rodadas de publicação, repetindo os arquivos que ficaram pendentes (padrão: 3; use 1 para desativar) |
+| `RETRY_WAIT_SECONDS` | Espera, em segundos, antes de cada nova rodada (padrão: 30) |
 
 ## Vídeos
 
@@ -185,7 +205,7 @@ C:\HF_WhatsApp\
 ├── VerificarAtualizacao.ps1
 ├── Config/               # config.json
 ├── Status/               # imagens e vídeos a publicar
-├── Publicados/           # arquivos já publicados
+├── Publicados/           # arquivos já publicados (limpeza opcional)
 ├── Erros/                # capturas de tela e HTML de falhas
 ├── Logs/                 # publicador_status.log
 ├── Perfil_WhatsApp/      # sessão do navegador (dados de login)
@@ -211,6 +231,8 @@ C:\HF_WhatsApp\
 | `python` não é reconhecido ao abrir o `Start.bat` | Feche e abra o programa novamente ou reinicie o Windows, para o sistema reconhecer o Python recém-instalado. Se persistir, execute o `InstallerProject.bat` de novo |
 | "ERRO: nao foi possivel apagar C:\HF_WhatsApp" ao desinstalar | Feche o Chromium e qualquer programa que use a pasta (inclusive janelas do Explorer abertas nela) e execute o `Uninstall.bat` novamente |
 | "Atualização cancelada" ou "Hash inválido" | O Release pode estar sendo atualizado ou o download foi corrompido. Nada foi alterado; tente novamente mais tarde com o `VerificarAtualizacao.bat` |
+| "ERRO NA CONFIGURAÇÃO: A opção 'limpar_publicados' deve ser true ou false" | Abra `Config/config.json` e use apenas `true` ou `false`, sem aspas |
+| "Não foi possível apagar..." na limpeza de Publicados | Algum arquivo estava em uso. Feche programas que usem a pasta `Publicados` e execute novamente; o programa segue normalmente mesmo assim |
 | QR Code não aparece ou não carrega | Confira se `START_MINIMIZED` está em `False` (padrão) e verifique a conexão com a internet |
 | "Não encontrei a área Atualizações/Status" | O WhatsApp Web pode ter mudado a interface. Veja os arquivos em `Erros/` e ajuste os seletores |
 | "Não encontrei o botão Enviar/Publicar" | Mesmo caso acima: ajuste os seletores em `click_send` |
