@@ -242,4 +242,14 @@ C:\HF_WhatsApp\
 
 ## Aviso
 
-Este projeto automatiza o WhatsApp Web e **não é afiliado, associado ou endossado pelo WhatsApp ou pela Meta**. Esse tipo de automação não é um uso oficialmente suportado e pode, em tese, levar a restrições na conta. Use por sua conta e risco e apenas com suas próprias contas e conteúdos.
+Este projeto automatiza o WhatsApp Web e não é afiliado, associado ou endossado pelo
+WhatsApp ou pela Meta. Esse tipo de automação não é um uso oficialmente suportado e pode,
+em tese, levar a restrições na conta. O software é fornecido "como está", sem garantias,
+conforme a [licença MIT](LICENSE). Use por sua conta e risco e apenas com suas próprias
+contas e conteúdos.
+
+## Licença
+
+Este projeto é open source e distribuído sob a licença [MIT](LICENSE): qualquer pessoa
+pode baixar, usar, modificar e redistribuir, mantendo o aviso de copyright.
+
